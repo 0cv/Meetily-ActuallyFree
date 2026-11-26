@@ -45,9 +45,9 @@ export function PermissionWarning({
   // device needs no permission advice.
   const macOSSystemAudioHint = {
     denied: ' Audio Capture is turned off for Meetily. Turn it on in System Settings, then check again.',
-    not_determined: ' macOS hasn’t confirmed access yet. Click Check again and allow Meetily to record system audio. If you already allowed it, restart Meetily or play some audio and check again.',
+    not_determined: ' macOS hasn’t confirmed access yet. Click Check again and allow Meetily to record system audio. If you already allowed it, unmute your speakers and check again, or restart Meetily.',
     granted: '',
-    unknown: ' On macOS, allow Audio Capture for Meetily, play some audio, then check again. Restart Meetily if it stays silent.',
+    unknown: ' On macOS, allow Audio Capture for Meetily, then check again; Meetily plays a short test sound to verify it. Restart Meetily if it stays silent.',
   }[systemAudioPermission];
 
   return (

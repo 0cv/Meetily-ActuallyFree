@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- macOS Audio Capture check plays its own short test sound once the tap is
+  listening, so Check again no longer needs other audio playing.
 - macOS stability candidate (0.2.22, not yet published): fix idle tap startup,
   keep microphone recording during a system-tap stall, refresh Audio Capture
   permission state, and show unknown backend start errors (#46/#47/#53).

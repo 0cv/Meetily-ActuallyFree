@@ -94,9 +94,77 @@ pub async fn request_screen_recording_permission_command() -> Result<(), String>
         .map_err(|e| e.to_string())
 }
 
-/// Trigger the system-audio permission request and probe functional capture.
-/// Returns Ok(true) only when the started tap receives audible system audio;
-/// false can mean denial, silence, or another capture initialization failure.
+/// Plays a short system sound on repeat for the duration of the probe, so a
+/// granted tap has audio to observe without the user playing anything.
+///
+/// Each `afplay` run is bounded and killed when the probe ends or on drop, so a
+/// stuck player cannot stall the probe or outlive it.
+#[cfg(target_os = "macos")]
+struct SelfTestSound {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    player: Option<std::thread::JoinHandle<()>>,
+}
+
+#[cfg(target_os = "macos")]
+impl SelfTestSound {
+    const MAX_PLAYBACK: std::time::Duration = std::time::Duration::from_secs(2);
+
+    fn start() -> Self {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::time::{Duration, Instant};
+
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
+        let player = std::thread::spawn(move || {
+            while !thread_stop.load(Ordering::Relaxed) {
+                let Ok(mut child) = Command::new("/usr/bin/afplay")
+                    .args(["-v", "0.5", "/System/Library/Sounds/Pop.aiff"])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn()
+                else {
+                    warn!("Could not play the Audio Capture test sound");
+                    return;
+                };
+
+                let deadline = Instant::now() + Self::MAX_PLAYBACK;
+                loop {
+                    if thread_stop.load(Ordering::Relaxed) || Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return;
+                    }
+                    match child.try_wait() {
+                        Ok(Some(_)) => break,
+                        Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+                        Err(_) => {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+
+        Self { stop, player: Some(player) }
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for SelfTestSound {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(player) = self.player.take() {
+            let _ = player.join();
+        }
+    }
+}
+
+/// Trigger the system-audio permission request and probe functional capture
+/// while playing a short test sound. Returns Ok(true) only when the started tap
+/// receives audible system audio; false can mean denial, a muted output, or
+/// another capture initialization failure.
 #[cfg(target_os = "macos")]
 pub fn trigger_system_audio_permission() -> Result<bool> {
     info!("🔐 Triggering Audio Capture permission request...");
@@ -104,13 +172,16 @@ pub fn trigger_system_audio_permission() -> Result<bool> {
     match crate::audio::capture::CoreAudioCapture::new() {
         Ok(capture) => {
             info!("✅ Core Audio tap created; starting native capture probe");
-            let detected = capture.probe(std::time::Duration::from_secs(5))?;
+            let mut sound = None;
+            let detected = capture.probe(std::time::Duration::from_secs(5), || {
+                sound = Some(SelfTestSound::start());
+            });
+            drop(sound);
+            let detected = detected?;
             if detected {
                 info!("✅ Native system audio capture verified");
             } else {
-                warn!(
-                    "Audio Capture returned silence; permission may be denied or no audio was playing"
-                );
+                warn!("Audio Capture probe heard nothing, including its own test sound");
             }
             Ok(detected)
         }
@@ -137,7 +208,8 @@ pub fn trigger_system_audio_permission() -> Result<bool> {
 }
 
 /// Trigger Audio Capture permission and test for audible samples for up to five
-/// seconds. False is not a definitive denial status because silence is identical.
+/// seconds while playing a test sound. False is not a definitive denial status;
+/// `get_system_audio_permission_status` is.
 #[tauri::command]
 pub async fn trigger_system_audio_permission_command() -> Result<bool, String> {
     // Run in blocking task to avoid blocking the async runtime
@@ -320,6 +392,15 @@ mod tests {
     #[cfg(target_os = "macos")]
     fn tcc_preflight_resolves_on_macos() {
         assert_ne!(system_audio_permission_status(), SystemAudioPermission::Unknown);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn dropping_the_self_test_sound_stops_playback_promptly() {
+        let sound = SelfTestSound::start();
+        let started = std::time::Instant::now();
+        drop(sound);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
 
     #[test]

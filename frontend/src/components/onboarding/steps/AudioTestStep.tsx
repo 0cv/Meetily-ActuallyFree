@@ -96,7 +96,7 @@ export function AudioTestStep() {
           if (!active.current || run !== meterRun.current) return;
 
           if (isMacOS && sys) {
-            setStatus('Testing native system audio… Play a video now.');
+            setStatus('Testing native system audio… Meetily will play a test sound.');
             try {
               const detected = await invoke<boolean>('trigger_system_audio_permission_command');
               if (!active.current || run !== meterRun.current) return;
@@ -105,7 +105,7 @@ export function AudioTestStep() {
               setSysRms(detected ? 0.2 : 0);
               if (!detected) {
                 setError(
-                  'System audio was not detected. Play audio, grant Audio Capture permission if prompted, then click Retest audio.',
+                  'System audio was not detected. Unmute your speakers, grant Audio Capture permission if prompted, then click Retest audio.',
                 );
               }
             } catch (systemError) {
@@ -286,7 +286,7 @@ export function AudioTestStep() {
       title="Test your audio"
       description={
         isMacOS
-          ? 'Pick your mic, play audio through the current default output, then use Retest audio to verify native Audio Capture.'
+          ? 'Pick your mic, then use Retest audio: Meetily plays a short test sound to verify native Audio Capture.'
           : 'Pick your mic and speakers, then speak / play something. Meters should move.'
       }
       step={5}
