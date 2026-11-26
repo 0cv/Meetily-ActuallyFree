@@ -17,6 +17,8 @@
 - Apply configured vocabulary hints to Parakeet live/import/post-call transcription (#10).
 - Add opt-in Linux source-build ROCm helper mapping and SDK discovery (#8; AMD hardware validation pending).
 - Distinguish macOS system-tap inactivity/end errors from a closed processing channel (#42 diagnostics).
+- Change Folder opens the picker at the current recordings folder, and settings
+  state that existing recordings stay where they are.
 
 ## v0.2.20 — Windows recording reliability and setup improvements
 

@@ -288,6 +288,9 @@ export function PreferenceSettings() {
                 Open Folder
               </button>
             </div>
+            <div className="mt-2 text-xs text-af-text-3">
+              New recordings are saved here. Existing recordings stay in their current folder.
+            </div>
           </div>
         </div>
 

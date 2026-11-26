@@ -234,6 +234,7 @@ export function RecordingSettings({ onSave }: RecordingSettingsProps) {
           </div>
           <p className="mt-3 text-xs text-af-text-4">
             Saved as {preferences.file_format.toUpperCase()} files named recording_YYYYMMDD_HHMMSS.{preferences.file_format}.
+            New recordings are saved here; existing recordings stay in their current folder.
           </p>
         </div>
       ) : (
